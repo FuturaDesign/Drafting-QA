@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drafting QA — Volt Buildings</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #F5F3EE;
+  --surface: #FFFFFF;
+  --surface2: #F0EDE6;
+  --border: #E2DDD5;
+  --border2: #CCC8BF;
+  --text: #1A1714;
+  --text2: #6B6560;
+  --text3: #9E9892;
+  --accent: #2B5CE6;
+  --accent-bg: #EEF2FD;
+  --green: #1E7C4D;
+  --green-bg: #E8F5EE;
+  --amber: #9A5A00;
+  --amber-bg: #FEF3E2;
+  --red: #C0292A;
+  --red-bg: #FDEAEA;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+/* NAV */
+nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+.nav-brand { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
+.nav-brand-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; }
+.nav-tabs { display: flex; gap: 2px; }
+.nav-tab { padding: 6px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; border: none; background: none; transition: all 0.15s; }
+.nav-tab:hover { background: var(--surface2); color: var(--text); }
+.nav-tab.active { background: var(--accent-bg); color: var(--accent); }
+
+/* PAGES */
+.page { display: none; }
+.page.active { display: block; }
+
+/* CHECKLIST PAGE */
+.checklist-layout { display: grid; grid-template-columns: 220px 1fr 300px; gap: 0; min-height: calc(100vh - 56px); }
+
+/* SIDEBAR */
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1.25rem 0; overflow-y: auto; position: sticky; top: 56px; height: calc(100vh - 56px); }
+.sidebar-section { padding: 0 1rem; margin-bottom: 0.25rem; }
+.sidebar-meta { padding: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; }
+.sidebar-meta label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); display: block; margin-bottom: 4px; margin-top: 10px; }
+.sidebar-meta label:first-child { margin-top: 0; }
+.sidebar-meta input, .sidebar-meta select { width: 100%; padding: 6px 8px; font-size: 12px; font-family: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); }
+.sidebar-meta input:focus, .sidebar-meta select:focus { outline: none; border-color: var(--accent); }
+.sec-btn { width: 100%; text-align: left; padding: 7px 12px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 400; color: var(--text2); cursor: pointer; border: none; background: none; display: flex; align-items: center; justify-content: space-between; transition: all 0.12s; }
+.sec-btn:hover { background: var(--surface2); color: var(--text); }
+.sec-btn.active { background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+.sec-btn.done { color: var(--green); }
+.sec-btn.done .sec-dot { background: var(--green); }
+.sec-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border2); flex-shrink: 0; }
+.sec-progress-mini { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+/* MAIN */
+.main-content { padding: 1.5rem 2rem; overflow-y: auto; }
+.mode-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 1.5rem; }
+.mode-toggle { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; gap: 2px; }
+.mode-opt { padding: 5px 14px; border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer; border: none; background: none; color: var(--text2); transition: all 0.12s; }
+.mode-opt.active { background: var(--accent); color: white; }
+.mode-hint { font-size: 12px; color: var(--text3); }
+
+.section-header { margin-bottom: 1rem; }
+.section-header h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+.section-header p { font-size: 12px; color: var(--text2); margin-top: 3px; }
+
+.items-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.item-row { display: grid; align-items: start; padding: 10px 14px; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+.item-row:last-child { border-bottom: none; }
+.item-row:hover { background: var(--bg); }
+.item-row.draft-mode { grid-template-columns: 1fr auto; gap: 12px; }
+.item-row.check-mode { grid-template-columns: auto 1fr auto; gap: 10px; }
+.item-num { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--text3); padding-top: 2px; min-width: 20px; }
+.item-text { font-size: 13px; line-height: 1.5; color: var(--text); }
+.draft-check { width: 20px; height: 20px; border-radius: 4px; border: 1.5px solid var(--border2); cursor: pointer; display: flex; align-items: center; justify-content: center; background: var(--surface); transition: all 0.12s; flex-shrink: 0; margin-top: 1px; }
+.draft-check.checked { background: var(--green); border-color: var(--green); }
+.draft-check.checked::after { content: '✓'; color: white; font-size: 11px; font-weight: 600; }
+.verdict-btns { display: flex; gap: 4px; flex-shrink: 0; margin-top: 1px; }
+.vbtn { width: 28px; height: 28px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.12s; display: flex; align-items: center; justify-content: center; color: var(--text2); }
+.vbtn:hover { border-color: var(--border2); }
+.vbtn.pass.active { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+.vbtn.minor.active { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
+.vbtn.fail.active { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+.item-comment { margin-top: 6px; grid-column: 2 / -1; }
+.item-comment textarea { width: 100%; font-size: 12px; font-family: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); resize: none; }
+.item-comment textarea:focus { outline: none; border-color: var(--accent); }
+.draft-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-top: 7px; flex-shrink: 0; }
+.draft-indicator.undone { background: var(--border2); }
+
+/* SCORECARD PANEL */
+.score-panel { background: var(--surface); border-left: 1px solid var(--border); padding: 1.25rem; overflow-y: auto; position: sticky; top: 56px; height: calc(100vh - 56px); }
+.score-panel h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 1rem; }
+.big-score { text-align: center; padding: 1.25rem; background: var(--bg); border-radius: var(--radius); margin-bottom: 1rem; }
+.big-score-num { font-size: 48px; font-weight: 300; letter-spacing: -2px; line-height: 1; }
+.big-score-label { font-size: 11px; color: var(--text3); margin-top: 4px; }
+.kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+.kpi-box { background: var(--bg); border-radius: var(--radius-sm); padding: 10px; }
+.kpi-box-val { font-size: 20px; font-weight: 500; font-family: 'DM Mono', monospace; }
+.kpi-box-label { font-size: 10px; color: var(--text3); margin-top: 2px; }
+.sec-bar-row { margin-bottom: 6px; }
+.sec-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+.sec-bar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.sec-bar-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
+.submit-btn { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; margin-top: 1rem; transition: opacity 0.15s; }
+.submit-btn:hover { opacity: 0.88; }
+.submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 10px 20px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* DASHBOARD PAGE */
+.dash-wrap { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+.dash-header { margin-bottom: 2rem; }
+.dash-header h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
+.dash-header p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.dash-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 2rem; }
+.dash-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+.dash-kpi-val { font-size: 32px; font-weight: 300; letter-spacing: -1px; font-family: 'DM Mono', monospace; }
+.dash-kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-top: 4px; }
+.dash-kpi-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 2rem; }
+.dash-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+.dash-card h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 1rem; }
+.drafter-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.drafter-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.drafter-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.drafter-name { font-size: 13px; font-weight: 500; flex: 1; }
+.drafter-meta { font-size: 11px; color: var(--text3); }
+.drafter-score { font-size: 15px; font-weight: 600; font-family: 'DM Mono', monospace; }
+.fail-section-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.fail-section-name { font-size: 12px; flex: 1; color: var(--text); }
+.fail-bar-track { width: 80px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.fail-bar-fill { height: 100%; background: var(--red); border-radius: 3px; }
+.fail-count { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--text2); min-width: 24px; text-align: right; }
+.submissions-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.submissions-table th { text-align: left; padding: 8px 10px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); border-bottom: 1px solid var(--border); font-weight: 500; }
+.submissions-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+.submissions-table tr:last-child td { border-bottom: none; }
+.submissions-table tr:hover td { background: var(--bg); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; font-family: 'DM Mono', monospace; }
+.badge-green { background: var(--green-bg); color: var(--green); }
+.badge-amber { background: var(--amber-bg); color: var(--amber); }
+.badge-red { background: var(--red-bg); color: var(--red); }
+.refresh-btn { padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 12px; font-family: inherit; cursor: pointer; color: var(--text2); }
+.refresh-btn:hover { background: var(--bg); }
+.loading { text-align: center; padding: 3rem; color: var(--text3); font-size: 13px; }
+.empty { text-align: center; padding: 2rem; color: var(--text3); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand"><div class="nav-brand-dot"></div>Drafting QA</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('checklist')">Checklist</button>
+    <button class="nav-tab" onclick="showPage('dashboard')">Dashboard</button>
+  </div>
+</nav>
+
+<div id="page-checklist" class="page active">
+  <div class="checklist-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-meta">
+        <label>Draftsman</label>
+        <select id="meta-drafter">
+          <option value="">Select...</option>
+          <option>Mitchell Crook</option>
+          <option>Joshua Renton</option>
+          <option>Ken Hoyle</option>
+          <option>Ryan Li</option>
+          <option>Other</option>
+        </select>
+        <label>Checker</label>
+        <select id="meta-checker">
+          <option value="">Select...</option>
+          <option>Mitchell Crook</option>
+          <option>Joshua Renton</option>
+          <option>Ken Hoyle</option>
+          <option>Ryan Li</option>
+          <option>Other</option>
+        </select>
+        <label>Contract number</label>
+        <input type="text" id="meta-contract" placeholder="e.g. C-1234">
+        <label>Contract name</label>
+        <input type="text" id="meta-cname" placeholder="As per Volt">
+        <label>Date</label>
+        <input type="date" id="meta-date">
+        <label>Check type</label>
+        <select id="meta-type">
+          <option>Consent Plans</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div id="sec-nav"></div>
+    </div>
+
+    <!-- MAIN -->
+    <div class="main-content">
+      <div class="mode-bar">
+        <div class="mode-toggle">
+          <button class="mode-opt active" onclick="setMode('draft')">Draftsman</button>
+          <button class="mode-opt" onclick="setMode('check')">Checker</button>
+        </div>
+        <span class="mode-hint" id="mode-hint">Confirm each item is included in the drawings.</span>
+      </div>
+      <div id="section-content"></div>
+    </div>
+
+    <!-- SCORE PANEL -->
+    <div class="score-panel">
+      <h3>Live scorecard</h3>
+      <div class="big-score">
+        <div class="big-score-num" id="overall-score">—</div>
+        <div class="big-score-label">Overall score</div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-box"><div class="kpi-box-val" id="kpi-confirmed">0</div><div class="kpi-box-label">Confirmed</div></div>
+        <div class="kpi-box"><div class="kpi-box-val" id="kpi-checked">0</div><div class="kpi-box-label">Checked</div></div>
+        <div class="kpi-box"><div class="kpi-box-val" id="kpi-fails" style="color:var(--red)">0</div><div class="kpi-box-label">Fails</div></div>
+        <div class="kpi-box"><div class="kpi-box-val" id="kpi-minors" style="color:var(--amber)">0</div><div class="kpi-box-label">Minors</div></div>
+      </div>
+      <h3 style="margin-bottom:0.75rem">By section</h3>
+      <div id="section-bars"></div>
+      <button class="submit-btn" id="submit-btn" onclick="submitQA()">Save submission</button>
+    </div>
+  </div>
+</div>
+
+<div id="page-dashboard" class="page">
+  <div class="dash-wrap">
+    <div class="dash-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+      <div>
+        <h1>QA dashboard</h1>
+        <p>Team performance, trends, and issue tracking</p>
+      </div>
+      <button class="refresh-btn" onclick="loadDashboard()">Refresh</button>
+    </div>
+    <div class="dash-kpi-grid" id="dash-kpis"><div class="loading">Loading...</div></div>
+    <div class="dash-grid">
+      <div class="dash-card"><h3>Scores by draftsman</h3><div id="drafter-table"></div></div>
+      <div class="dash-card"><h3>Most common failures</h3><div id="fail-sections"></div></div>
+    </div>
+    <div class="dash-card"><h3 style="margin-bottom:1rem">Recent submissions</h3><div id="submissions-wrap"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tzoujzeghcurzhxbtzxg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_t-WPLUkY1GG3sT5g7ZKmoQ_mvMQ3biR';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const SECTIONS = [
+  {id:'general',title:'General',weight:5,items:['Check Contract Summary — print and check every line including custom inclusions/exclusions','Scale all sheets as big as is reasonable','Correct sheet template (Futura or Aztech)']},
+  {id:'cover',title:'Cover page',weight:4,items:['Building use (from Point 2.12 on Sales Handover Form)','Customer name','Site address','Contract number','Drawings stage','All sheets shown in contents list']},
+  {id:'notes',title:'Notes & compliance',weight:8,items:['Ground conditions — geotech referenced','Design parameters accurate','Futura member finish correct (Z275, Z450, GF275, ZA350)','Stormwater calculations','Painting note added if required for durability','RED text note if structural drawings only — refer to architectural','IL1 or IL2 specified per Contract Summary','Seam position notes included and details correspond','Correct number of members — no hidden copies']},
+  {id:'site',title:'Site plan',weight:7,items:['Legal description','Site coverage & area','Stormwater notes','Proposed building noted','Existing buildings noted','Access/entry shown & noted','Boundaries in thick lines','Dimensions to at least 2 different boundaries','Stormwater disposal method shown','North arrow','Materials storage location for delivery noted','Road names','Stormwater design confirmed if required']},
+  {id:'floor',title:'Floor plan',weight:6,items:['Midspan columns showing','Gridlines dimensioned','Doors & windows tagged','Doors and windows dimensioned','350mm clearance to timber poles for roller doors','Girts showing','Clearspan or centre column noted']},
+  {id:'roof',title:'Roof plan',weight:8,items:['North arrow','Roof slopes','Roofing type','Gutter size','Downpipe locations','Stormwater pipework','Gridlines dimensioned','Clearlite sheets noted','Ridgeline noted','Overhang/canopy dimensioned','Roofing underlay or condensation membrane (no reference to "Dridex")','Netting or safety mesh under roofing','Barns: underslung downpipes do not cross machinery entrances']},
+  {id:'elevations',title:'Elevations',weight:7,items:['Named correctly','Gridlines dimensioned','Gutter size','Roof pitch','Downpipes noted','Composting barn: downpipes beside pole not outside','Cladding type','Clearlights','Slide direction on ranch sliders','Sash position on windows (check Contract Summary for number)','Flashings showing','Roof profile correct','Wall profile correct','Correct headroom & width for roller doors']},
+  {id:'pole',title:'Pole / column layout',weight:7,items:['Gridlines dimensioned','North arrow','Pole size & spec','Different ground levels noted','Pole/column/bolt set enlargements','Corner column offset detail','Column base extended for any floor slope']},
+  {id:'baseplate',title:'Base plate details',weight:7,items:['All base plate variations included','Column height from slab (30mm drypack, 10mm DPC, or custom for welded)','Hot-dipped galvanised base plate for external columns','Column base extended for any floor slope','Chemset/Epoxy note added for epoxy base plates']},
+  {id:'foundation',title:'Foundation plan',weight:8,items:['Door rebates shown and dimensioned','Concrete floor tagged: thickness, strength, mesh, ground remediation notes','Standard or fibre concrete specified','Sawcuts & control joints','Footing outlines dashed','Foundation pads shown','Plinth same size or bigger than base plate']},
+  {id:'foundation-detail',title:'Foundation details',weight:7,items:['Sawcut detail','Control joint detail','DPC under plates for all-interior columns (not drypack)','Chemset (span under 12m) or embedded bolts','Exterior columns use HDG base plates','All hold-down bolts to have washers — no exceptions','Perimeter footing','Rebate detail','Foundation pads']},
+  {id:'roof-framing',title:'Roof framing plan',weight:9,items:['Structural member schedule — no duplicate marks','Gridlines dimensioned','Members tagged','Ridge noted','Fly brace and stiffener locations','Roof bracing','Purlin blocking dimensioned if not at bay centre','Purlin blocking does not clash with roller door columns','Purlin spacing matches roof cladding spans and engineer calcs','Overhang purlins off poles to avoid clash','Overhang edge purlins on end bays flush with outside face of girts','Purlins do not clash with midspan/end wall columns','Blocking for any internal walls']},
+  {id:'struct-elev',title:'Structural elevations',weight:9,items:['Structural member schedule including girts & wall framing','Named correctly','Rafters tagged','Rafter length dimensioned','Pole strap/plate locations shown','Edge purlin to apex dimensioned','Overhang to building line dimensioned','Distance from end of rafter to apex dimensioned','Footings shown','Fly braces & stiffener locations','Plumb cuts noted for overhangs','All sections shown from rafter side','All connections clear (especially rafter layouts)','Rafter rise legend has correct pitch','Girt nogs: timber bays >4m, steel bays >5m','Wall bracing','Overhang knee plate columns do not clash with rafter']},
+  {id:'struct-detail',title:'Structural details',weight:7,items:['Structural 3D members legend','All details correct','All details referenced','All custom details clear and understandable','Double member joining detail if required','All custom plates: code removed, specific BOLD note added','End caps noted (including top of wind columns)']},
+  {id:'flashing',title:'Flashing details',weight:6,items:['All details correct','All details referenced','Correct profile','Cladding fixing details','Corner flashing','Vermin flashing','Barge flashing','Ridge flashing','Gutter','Roller door flashings','PA door flashings','Joinery flashings']}
+];
+
+let mode = 'draft';
+let activeSection = SECTIONS[0].id;
+let draftState = {};
+let checkState = {};
+let comments = {};
+SECTIONS.forEach(s => {
+  draftState[s.id] = new Array(s.items.length).fill(false);
+  checkState[s.id] = new Array(s.items.length).fill(null);
+  comments[s.id] = new Array(s.items.length).fill('');
+});
+
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  event.target.classList.add('active');
+  if (p === 'dashboard') loadDashboard();
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-opt').forEach((b,i) => b.classList.toggle('active', (i===0&&m==='draft')||(i===1&&m==='check')));
+  document.getElementById('mode-hint').textContent = m === 'draft'
+    ? 'Confirm each item is included in the drawings.'
+    : 'Mark each item as Pass, Minor issue, or Fail. Add comments for issues.';
+  renderSection();
+}
+
+function renderSidebar() {
+  document.getElementById('sec-nav').innerHTML = SECTIONS.map(s => {
+    const total = s.items.length;
+    const done = mode === 'draft' ? draftState[s.id].filter(Boolean).length : checkState[s.id].filter(v=>v!==null).length;
+    const isDone = done === total;
+    return `<div class="sidebar-section">
+      <button class="sec-btn ${s.id===activeSection?'active':''} ${isDone?'done':''}" onclick="showSection('${s.id}')">
+        <span>${s.title}</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="sec-progress-mini">${done}/${total}</span>
+          <span class="sec-dot"></span>
+        </div>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function showSection(id) {
+  activeSection = id;
+  renderSidebar();
+  renderSection();
+}
+
+function renderSection() {
+  const s = SECTIONS.find(x => x.id === activeSection);
+  let html = `<div class="section-header"><h2>${s.title}</h2><p>${s.items.length} items · Weight: ${s.weight}%</p></div>`;
+  html += `<div class="items-card">`;
+  s.items.forEach((item, i) => {
+    if (mode === 'draft') {
+      const checked = draftState[s.id][i];
+      html += `<div class="item-row draft-mode">
+        <span class="item-text">${item}</span>
+        <div class="draft-check ${checked?'checked':''}" onclick="toggleDraft('${s.id}',${i})"></div>
+      </div>`;
+    } else {
+      const v = checkState[s.id][i];
+      const drafted = draftState[s.id][i];
+      const comment = comments[s.id][i];
+      html += `<div class="item-row check-mode" id="row-${s.id}-${i}">
+        <div class="draft-indicator ${drafted?'':'undone'}" title="${drafted?'Draftsman confirmed':'Not confirmed by draftsman'}"></div>
+        <div>
+          <span class="item-text">${item}</span>
+          ${(v==='minor'||v==='fail') ? `<div class="item-comment"><textarea rows="2" placeholder="Describe the issue…" onchange="setComment('${s.id}',${i},this.value)">${comment}</textarea></div>` : ''}
+        </div>
+        <div class="verdict-btns">
+          <button class="vbtn pass ${v==='pass'?'active':''}" onclick="setCheck('${s.id}',${i},'pass')" title="Pass">✓</button>
+          <button class="vbtn minor ${v==='minor'?'active':''}" onclick="setCheck('${s.id}',${i},'minor')" title="Minor issue">!</button>
+          <button class="vbtn fail ${v==='fail'?'active':''}" onclick="setCheck('${s.id}',${i},'fail')" title="Fail">✗</button>
+        </div>
+      </div>`;
+    }
+  });
+  html += `</div>`;
+  document.getElementById('section-content').innerHTML = html;
+  updateScorecard();
+}
+
+function toggleDraft(sid, i) {
+  draftState[sid][i] = !draftState[sid][i];
+  renderSidebar();
+  renderSection();
+}
+
+function setCheck(sid, i, val) {
+  checkState[sid][i] = checkState[sid][i] === val ? null : val;
+  renderSidebar();
+  renderSection();
+}
+
+function setComment(sid, i, val) {
+  comments[sid][i] = val;
+}
+
+function getSectionScore(sid) {
+  const s = SECTIONS.find(x => x.id === sid);
+  const checked = checkState[sid].filter(v => v !== null);
+  if (checked.length === 0) return null;
+  const passes = checkState[sid].filter(v => v === 'pass').length;
+  const minors = checkState[sid].filter(v => v === 'minor').length;
+  return Math.round(((passes + minors * 0.5) / s.items.length) * 100);
+}
+
+function getOverallScore() {
+  let totalW = 0, wScore = 0, hasAny = false;
+  SECTIONS.forEach(s => {
+    const sc = getSectionScore(s.id);
+    if (sc !== null) { hasAny = true; wScore += sc * s.weight; totalW += s.weight; }
+  });
+  return hasAny ? Math.round(wScore / totalW) : null;
+}
+
+function updateScorecard() {
+  const overall = getOverallScore();
+  const totalItems = SECTIONS.reduce((a,s) => a + s.items.length, 0);
+  const confirmed = SECTIONS.reduce((a,s) => a + draftState[s.id].filter(Boolean).length, 0);
+  const checked = SECTIONS.reduce((a,s) => a + checkState[s.id].filter(v=>v!==null).length, 0);
+  const fails = SECTIONS.reduce((a,s) => a + checkState[s.id].filter(v=>v==='fail').length, 0);
+  const minors = SECTIONS.reduce((a,s) => a + checkState[s.id].filter(v=>v==='minor').length, 0);
+
+  const scoreEl = document.getElementById('overall-score');
+  scoreEl.textContent = overall !== null ? overall + '%' : '—';
+  scoreEl.style.color = overall === null ? 'var(--text)' : overall >= 85 ? 'var(--green)' : overall >= 60 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('kpi-confirmed').textContent = confirmed + '/' + totalItems;
+  document.getElementById('kpi-checked').textContent = checked + '/' + totalItems;
+  document.getElementById('kpi-fails').textContent = fails;
+  document.getElementById('kpi-minors').textContent = minors;
+
+  const barsEl = document.getElementById('section-bars');
+  barsEl.innerHTML = SECTIONS.map(s => {
+    const sc = getSectionScore(s.id);
+    const pct = sc !== null ? sc : 0;
+    const color = sc === null ? 'var(--border2)' : pct >= 85 ? 'var(--green)' : pct >= 60 ? 'var(--amber)' : 'var(--red)';
+    return `<div class="sec-bar-row">
+      <div class="sec-bar-label"><span>${s.title}</span><span>${sc !== null ? pct + '%' : '—'}</span></div>
+      <div class="sec-bar-track"><div class="sec-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+async function submitQA() {
+  const drafter = document.getElementById('meta-drafter').value;
+  const contract = document.getElementById('meta-contract').value;
+  if (!drafter || !contract) { showToast('Please fill in draftsman and contract number'); return; }
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  const sectionScores = {};
+  SECTIONS.forEach(s => { sectionScores[s.id] = getSectionScore(s.id); });
+  const totalItems = SECTIONS.reduce((a,s) => a + s.items.length, 0);
+  const fails = SECTIONS.reduce((a,s) => a + checkState[s.id].filter(v=>v==='fail').length, 0);
+  const minors = SECTIONS.reduce((a,s) => a + checkState[s.id].filter(v=>v==='minor').length, 0);
+  const { error } = await sb.from('qa_submissions').insert({
+    contract_number: contract,
+    contract_name: document.getElementById('meta-cname').value,
+    check_date: document.getElementById('meta-date').value || new Date().toISOString().split('T')[0],
+    drafter: drafter,
+    checker: document.getElementById('meta-checker').value,
+    check_type: document.getElementById('meta-type').value,
+    draft_state: draftState,
+    check_state: checkState,
+    comments: comments,
+    overall_score: getOverallScore(),
+    section_scores: sectionScores,
+    fail_count: fails,
+    minor_count: minors
+  });
+  btn.disabled = false; btn.textContent = 'Save submission';
+  if (error) { showToast('Error saving: ' + error.message); console.error(error); }
+  else { showToast('Submission saved successfully'); }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function loadDashboard() {
+  document.getElementById('dash-kpis').innerHTML = '<div class="loading">Loading...</div>';
+  document.getElementById('drafter-table').innerHTML = '<div class="loading">Loading...</div>';
+  document.getElementById('fail-sections').innerHTML = '';
+  document.getElementById('submissions-wrap').innerHTML = '<div class="loading">Loading...</div>';
+
+  const { data, error } = await sb.from('qa_submissions').select('*').order('created_at', { ascending: false });
+  if (error || !data) { document.getElementById('dash-kpis').innerHTML = '<div class="empty">Error loading data.</div>'; return; }
+  if (data.length === 0) { document.getElementById('dash-kpis').innerHTML = '<div class="empty">No submissions yet. Complete your first checklist to see data here.</div>'; document.getElementById('drafter-table').innerHTML = ''; document.getElementById('submissions-wrap').innerHTML = ''; return; }
+
+  const scores = data.filter(d => d.overall_score !== null).map(d => d.overall_score);
+  const avgScore = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : null;
+  const firstPassRate = data.filter(d => d.overall_score !== null && d.overall_score >= 85).length;
+  const totalFails = data.reduce((a,d) => a + (d.fail_count||0), 0);
+  const totalMinors = data.reduce((a,d) => a + (d.minor_count||0), 0);
+
+  document.getElementById('dash-kpis').innerHTML = `
+    <div class="dash-kpi"><div class="dash-kpi-val" style="color:${avgScore>=85?'var(--green)':avgScore>=60?'var(--amber)':'var(--red)'}">${avgScore !== null ? avgScore+'%' : '—'}</div><div class="dash-kpi-label">Average score</div><div class="dash-kpi-sub">Across all submissions</div></div>
+    <div class="dash-kpi"><div class="dash-kpi-val">${data.length}</div><div class="dash-kpi-label">Total submissions</div><div class="dash-kpi-sub">All time</div></div>
+    <div class="dash-kpi"><div class="dash-kpi-val">${scores.length ? Math.round((firstPassRate/scores.length)*100) : '—'}%</div><div class="dash-kpi-label">First-pass rate</div><div class="dash-kpi-sub">Scored 85% or above</div></div>
+    <div class="dash-kpi"><div class="dash-kpi-val" style="color:var(--red)">${totalFails}</div><div class="dash-kpi-label">Total fails found</div><div class="dash-kpi-sub">${totalMinors} minor issues</div></div>
+  `;
+
+  // Scores by drafter
+  const byDrafter = {};
+  data.forEach(d => {
+    if (!d.drafter) return;
+    if (!byDrafter[d.drafter]) byDrafter[d.drafter] = { scores:[], count:0, fails:0 };
+    if (d.overall_score !== null) byDrafter[d.drafter].scores.push(d.overall_score);
+    byDrafter[d.drafter].count++;
+    byDrafter[d.drafter].fails += d.fail_count || 0;
+  });
+  const drafterRows = Object.entries(byDrafter).sort((a,b) => {
+    const avgA = a[1].scores.length ? a[1].scores.reduce((x,y)=>x+y,0)/a[1].scores.length : 0;
+    const avgB = b[1].scores.length ? b[1].scores.reduce((x,y)=>x+y,0)/b[1].scores.length : 0;
+    return avgB - avgA;
+  });
+  document.getElementById('drafter-table').innerHTML = drafterRows.length ? drafterRows.map(([name, d]) => {
+    const avg = d.scores.length ? Math.round(d.scores.reduce((a,b)=>a+b,0)/d.scores.length) : null;
+    const initials = name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const color = avg === null ? 'var(--text2)' : avg >= 85 ? 'var(--green)' : avg >= 60 ? 'var(--amber)' : 'var(--red)';
+    return `<div class="drafter-row">
+      <div class="drafter-avatar">${initials}</div>
+      <div style="flex:1"><div class="drafter-name">${name}</div><div class="drafter-meta">${d.count} submission${d.count!==1?'s':''} · ${d.fails} fail${d.fails!==1?'s':''}</div></div>
+      <div class="drafter-score" style="color:${color}">${avg !== null ? avg+'%' : '—'}</div>
+    </div>`;
+  }).join('') : '<div class="empty">No data</div>';
+
+  // Fail sections
+  const secFails = {};
+  SECTIONS.forEach(s => secFails[s.id] = { title: s.title, count: 0 });
+  data.forEach(d => {
+    if (!d.section_scores) return;
+    SECTIONS.forEach(s => {
+      if (d.check_state && d.check_state[s.id]) {
+        const f = d.check_state[s.id].filter(v=>v==='fail').length;
+        secFails[s.id].count += f;
+      }
+    });
+  });
+  const sortedSecs = Object.values(secFails).sort((a,b)=>b.count-a.count).filter(s=>s.count>0).slice(0,8);
+  const maxFail = sortedSecs.length ? sortedSecs[0].count : 1;
+  document.getElementById('fail-sections').innerHTML = sortedSecs.length ? sortedSecs.map(s => `
+    <div class="fail-section-row">
+      <span class="fail-section-name">${s.title}</span>
+      <div class="fail-bar-track"><div class="fail-bar-fill" style="width:${Math.round((s.count/maxFail)*100)}%"></div></div>
+      <span class="fail-count">${s.count}</span>
+    </div>
+  `).join('') : '<div class="empty">No failures recorded yet</div>';
+
+  // Recent submissions table
+  const recent = data.slice(0, 20);
+  document.getElementById('submissions-wrap').innerHTML = `<table class="submissions-table">
+    <thead><tr><th>Date</th><th>Contract</th><th>Draftsman</th><th>Checker</th><th>Score</th><th>Fails</th></tr></thead>
+    <tbody>${recent.map(d => {
+      const sc = d.overall_score;
+      const badgeCls = sc === null ? '' : sc >= 85 ? 'badge-green' : sc >= 60 ? 'badge-amber' : 'badge-red';
+      return `<tr>
+        <td>${d.check_date || d.created_at?.split('T')[0] || '—'}</td>
+        <td><strong>${d.contract_number||'—'}</strong> ${d.contract_name ? `<span style="color:var(--text3)">· ${d.contract_name}</span>` : ''}</td>
+        <td>${d.drafter||'—'}</td>
+        <td>${d.checker||'—'}</td>
+        <td>${sc !== null ? `<span class="badge ${badgeCls}">${sc}%</span>` : '—'}</td>
+        <td>${d.fail_count||0} <span style="color:var(--text3)">/ ${d.minor_count||0} minor</span></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+// Init
+document.getElementById('meta-date').value = new Date().toISOString().split('T')[0];
+renderSidebar();
+renderSection();
+</script>
+</body>
+</html>
